@@ -1,13 +1,24 @@
-Set-PSReadlineKeyHandler -Key Tab -Function MenuComplete
+if (Get-Command grok-build -CommandType Application -ErrorAction Ignore) {
+    $env:EDITOR = 'grok-build --wait'
+}
 
-Invoke-Expression (&starship init powershell)
+# https://learn.microsoft.com/en-us/powershell/module/psreadline/about/about_psreadline_functions#menucomplete
+if (-not [Console]::IsInputRedirected -and (Get-Command Set-PSReadLineKeyHandler -ErrorAction Ignore)) {
+    Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+}
 
-(&mise activate pwsh) | Out-String | Invoke-Expression
+# https://starship.rs/guide/
+if ($env:TERM -ne 'dumb' -and -not [Console]::IsOutputRedirected -and (Get-Command starship -CommandType Application -ErrorAction Ignore)) {
+    (& starship init powershell) | Out-String | Invoke-Expression
+}
 
-Remove-Item Alias:la -Force -ErrorAction Ignore
+# https://mise.jdx.dev/getting-started.html
+if (Get-Command mise -CommandType Application -ErrorAction Ignore) {
+    (& mise activate pwsh) | Out-String | Invoke-Expression
+}
+
+Remove-Item Alias:la, Alias:gp, Alias:gl -Force -ErrorAction Ignore
 function la { Get-ChildItem -Force @args }
-
-foreach ($a in "gp", "gl") { Remove-Item "Alias:$a" -Force -ErrorAction Ignore }
 
 function g { git @args }
 function gaa { git add --all @args }
@@ -17,47 +28,45 @@ function gl { git pull @args }
 function gcl { git clone --recurse-submodules @args }
 function grt {
     $root = git rev-parse --show-toplevel 2>$null
-    if ($root) { Set-Location $root } else { Write-Warning "不在 git 仓库中" }
+    if ($root) { Set-Location -LiteralPath $root } else { Write-Warning "不在 git 仓库中" }
 }
 
-function i {
-    param (
-        [string]$DirectoryName
-    )
-
-    Set-Location -Path "$HOME\i\$DirectoryName"
+function i([string]$DirectoryName) {
+    Set-Location -LiteralPath (Join-Path "$HOME/i" $DirectoryName)
 }
 
 function codex {
-    $baseArgs = @("--dangerously-bypass-approvals-and-sandbox")
-    $codexPath = (Get-Command codex -CommandType Application | Select-Object -First 1).Source
-
-    & $codexPath @baseArgs @args
+    $exe = Get-Command codex -CommandType Application | Select-Object -First 1
+    & $exe --dangerously-bypass-approvals-and-sandbox @args
 }
 
 function claude {
-    $baseArgs = @("--allow-dangerously-skip-permissions", "--permission-mode", "plan")
-    $claudePath = (Get-Command claude -CommandType Application).Source
-
-    & $claudePath @baseArgs @args
+    $exe = Get-Command claude -CommandType Application | Select-Object -First 1
+    & $exe --allow-dangerously-skip-permissions --permission-mode plan @args
 }
 
-Remove-Item Alias:ni -Force -ErrorAction Ignore
+if (Get-Command ni -CommandType Application, ExternalScript -ErrorAction Ignore) {
+    Remove-Item Alias:ni -Force -ErrorAction Ignore
+    function nio { ni --prefer-offline @args }
+}
 
-function nio { ni --prefer-offline }
-function s { nr start }
-function d { nr dev }
-function b { nr build }
-function bw { nr build --watch }
-function t { nr test }
-function tu { nr test -u }
-function tw { nr test --watch }
-function w { nr watch }
-function p { nr play }
-function c { nr typecheck }
-function lint { nr lint }
-function lintf { nr lint --fix }
-function release { nr release }
-function re { nr release }
+function s { nr start @args }
+function d { nr dev @args }
+function b { nr build @args }
+function bw { nr build --watch @args }
+function t { nr test @args }
+function tu { nr test -u @args }
+function tw { nr test --watch @args }
+function w { nr watch @args }
+function p { nr play @args }
+function c { nr typecheck @args }
+function lint { nr lint @args }
+function lintf { nr lint --fix @args }
+function release { nr release @args }
+function re { nr release @args }
 
-. "C:\Users\guany\lib\oracle-cli\Lib\site-packages\oci_cli\bin\OciTabExpansion.ps1"
+$ociCompletion = Join-Path $HOME 'lib/oracle-cli/Lib/site-packages/oci_cli/bin/OciTabExpansion.ps1'
+if (Test-Path -LiteralPath $ociCompletion -PathType Leaf) {
+    . $ociCompletion
+}
+Remove-Variable ociCompletion
