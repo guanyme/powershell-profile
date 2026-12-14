@@ -12,6 +12,14 @@ if ($env:TERM -ne 'dumb' -and -not [Console]::IsOutputRedirected -and (Get-Comma
     (& starship init powershell) | Out-String | Invoke-Expression
 }
 
+if ($IsWindows -and $env:APPDATA) {
+    $viteEnv = Join-Path $env:APPDATA 'vite-plus/env.ps1'
+    if (Test-Path -LiteralPath $viteEnv -PathType Leaf) {
+        . $viteEnv
+    }
+    Remove-Variable viteEnv
+}
+
 # https://mise.jdx.dev/getting-started.html
 if (Get-Command mise -CommandType Application -ErrorAction Ignore) {
     (& mise activate pwsh) | Out-String | Invoke-Expression
@@ -43,6 +51,13 @@ function codex {
 function claude {
     $exe = Get-Command claude -CommandType Application | Select-Object -First 1
     & $exe --allow-dangerously-skip-permissions --permission-mode plan @args
+}
+
+if ($IsWindows -and (Get-Command agy -CommandType Application -ErrorAction Ignore)) {
+    function agy {
+        $exe = Get-Command agy -CommandType Application | Select-Object -First 1
+        & $exe --dangerously-skip-permissions @args
+    }
 }
 
 if (Get-Command ni -CommandType Application, ExternalScript -ErrorAction Ignore) {
